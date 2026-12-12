@@ -3,7 +3,7 @@ import urllib.request
 import threading
 import time
 import structlog
-from config import STREAM_URL, RECONNECTING_INTERVAL, TICK_SETTLE_TIME
+from config import STREAM_URL, RECONNECTING_INTERVAL, TICK_SETTLE_TIME, DEFAULT_MARKET_DATA_SOURCE
 from shared.trading_shared.audit import log_audit_error, AuditEventType
 
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -16,6 +16,7 @@ class MarketDataClient:
         self.connection_status = "DISCONNECTED"
         self.cache = {}
         self.curves = {}
+        self.curve_points = {}
         self.tick_received = threading.Event()
 
     def start(self):
@@ -61,15 +62,24 @@ class MarketDataClient:
             except json.JSONDecodeError:
                 self.log.warning("invalid_market_data_event", line=line[:200])
                 continue
-            if data.get("event_type") == "CURVE":
+            event_type = data.get("event_type")
+            if event_type == "CURVE":
                 with self.lock:
                     self.curves[data["curve_name"]] = data
+                continue
+            if event_type == "CURVE_POINT":
+                curve_name = data.get("curve_name")
+                tenor = data.get("tenor")
+                if curve_name and tenor:
+                    with self.lock:
+                        self.curve_points.setdefault(curve_name, {})[tenor] = data
                 continue
             symbol = data.get("symbol")
             if not symbol:
                 continue
+            source = data.get("source") or DEFAULT_MARKET_DATA_SOURCE
             with self.lock:
-                self.cache[symbol] = data
+                self.cache[(source, symbol)] = data
             self.tick_received.set()
 
     def wait_for_tick(self, timeout):
@@ -80,10 +90,10 @@ class MarketDataClient:
         self.tick_received.clear()
         return True
 
-    def get_price(self, symbol):
-        """Get latest tick of a symbol"""
+    def get_price(self, symbol, source):
+        """Get latest tick of a symbol from one market data source"""
         with self.lock:
-            return self.cache.get(symbol)
+            return self.cache.get((source, symbol))
 
     def get_connection_status(self):
         with self.lock:
@@ -93,3 +103,9 @@ class MarketDataClient:
         """Get latest curve by name, e.g. USD_DISCOUNT"""
         with self.lock:
             return self.curves.get(curve_name)
+
+    def get_curve_points(self, curve_name):
+        """Get latest CURVE_POINT events for a curve_name as {tenor: event}, or None if absent"""
+        with self.lock:
+            points = self.curve_points.get(curve_name)
+            return dict(points) if points else None

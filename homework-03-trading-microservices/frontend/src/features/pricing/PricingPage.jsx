@@ -8,10 +8,11 @@ import StreamNotice from '../../components/StreamNotice.jsx'
 import StreamStatusBadge from '../../components/StreamStatusBadge.jsx'
 import TableFilters, { NoMatches } from '../../components/TableFilters.jsx'
 import { getBooks } from '../../api/books.js'
-import { getBookMetrics, getTradeValuations, VALUATION_STALE_AFTER_MS } from '../../api/pricing.js'
+import { getBookMetrics, getTradeValuations } from '../../api/pricing.js'
 import useColumnLayout from '../../hooks/useColumnLayout.js'
 import usePolling from '../../hooks/usePolling.js'
 import useTableView from '../../hooks/useTableView.js'
+import useValuationStaleness from '../../hooks/useValuationStaleness.js'
 import { formatAge, formatAlpha, formatDateTime, formatNumber, formatTime, parseTimestamp, shortId } from '../../utils/format.js'
 import useValuationStream from './useValuationStream.js'
 import './PricingPage.scss'
@@ -67,7 +68,7 @@ const streamColumns = (onSearch) => [
 
 // SETTLED is the final valuation of a closed trade, so only LIVE ones can go stale
 // pnl_impact = trade's share of its book's PnL magnitude (|PnL| / Σ|PnL| of the book), so shares are 0-100% and sum to 100%
-function toStreamRows(byTrade, bookNames, now) {
+function toStreamRows(byTrade, bookNames, now, staleAfterMs) {
   const valuations = Object.values(byTrade).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const bookAbsPnl = {}
   for (const v of valuations) bookAbsPnl[v.book_id] = (bookAbsPnl[v.book_id] ?? 0) + Math.abs(v.total_pnl)
@@ -77,7 +78,7 @@ function toStreamRows(byTrade, bookNames, now) {
     return {
       ...v,
       book: bookNames[v.book_id] ?? shortId(v.book_id),
-      status: v.valuation_status === 'LIVE' && ageMs > VALUATION_STALE_AFTER_MS ? 'STALE' : v.valuation_status,
+      status: v.valuation_status === 'LIVE' && ageMs > staleAfterMs(v.market_data_source) ? 'STALE' : v.valuation_status,
       age: Math.max(0, Math.round(ageMs / 1000)),
       changes_per_min: v.changes / minutesSeen,
       pnl_impact: bookAbsPnl[v.book_id] ? Math.abs(v.total_pnl) / bookAbsPnl[v.book_id] : null,
@@ -113,6 +114,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default function PricingPage() {
   const { byTrade, status, lastEventAt } = useValuationStream()
+  const staleAfterMs = useValuationStaleness()
   const metrics = usePolling(getBookMetrics, BOOK_METRICS_POLL_MS)
   const books = usePolling(getBooks)
   const [tradeId, setTradeId] = useState('')
@@ -149,7 +151,7 @@ export default function PricingPage() {
   const bookNames = Object.fromEntries((books.data ?? []).map((book) => [book.book_id, book.name]))
 
   const columns = useMemo(() => streamColumns(search), [search])
-  const streamRows = toStreamRows(byTrade, bookNames, now)
+  const streamRows = toStreamRows(byTrade, bookNames, now, staleAfterMs)
   const layout = useColumnLayout(STREAM_STORAGE_KEY, columns, STREAM_DEFAULT_COLUMNS, STREAM_DEFAULT_PINNED)
   const view = useTableView(STREAM_STORAGE_KEY, layout.columns, streamRows)
   const currentPage = Math.min(page, pageCountOf(view.rows.length, PAGE_SIZE))

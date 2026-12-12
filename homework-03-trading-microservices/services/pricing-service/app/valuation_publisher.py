@@ -1,6 +1,8 @@
 import json
 import threading
 import queue
+from datetime import datetime, timezone
+
 import structlog
 
 class ValuationPublisher:
@@ -45,7 +47,9 @@ class ValuationPublisher:
                     event = client_queue.get(timeout=30)
                     yield f"data: {json.dumps(event)}\n\n".encode('utf-8')
                 except queue.Empty:
-                    yield b": heartbeat\n\n"
+                    # A data event (not an SSE comment): with slow real feeds valuations can be minutes apart
+                    heartbeat = {"event_type": "HEARTBEAT", "created_at": datetime.now(timezone.utc).isoformat()}
+                    yield f"data: {json.dumps(heartbeat)}\n\n".encode('utf-8')
         finally:
             self.unsubscribe(client_queue)
             self.log.info("client_disconnected", active_clients=len(self.subscribers))

@@ -22,4 +22,40 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: $gap;
+
+  &__actions {
+    display: flex;
+    gap: $gap;
+  }
+}
+
+// Data columns share the width equally, action buttons get a fixed slot; one alignment (left)
+// keeps the grid even - right-aligned numbers next to left-aligned text looked glued together
+.ticks-table .data-table {
+  table {
+    table-layout: fixed;
+    min-width: 900px;
+  }
+
+  th,
+  td {
+    padding: 10px clamp(8px, 1vw, 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &.num-cell {
+      text-align: left;
+    }
+
+    &.action-cell {
+      width: 7.5rem;
+    }
+  }
+}
+
+.watchlist-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $gap;
 }

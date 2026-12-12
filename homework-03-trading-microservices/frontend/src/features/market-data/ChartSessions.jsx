@@ -1,7 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import ChartWindow from './ChartWindow.jsx'
 
-const POPUP_FEATURES = 'popup,width=900,height=760'
+// Fullscreen API needs a user gesture inside the popup itself, so the window is opened maximized instead
+const popupFeatures = () => {
+  const { availWidth, availHeight, availLeft = 0, availTop = 0 } = window.screen
+  return `popup,width=${availWidth},height=${availHeight},left=${availLeft},top=${availTop}`
+}
 
 const ChartSessionsContext = createContext(null)
 
@@ -30,11 +34,11 @@ export function ChartSessionsProvider({ children }) {
 
   // Must be called straight from a click handler, otherwise the browser blocks the popup
   const openSession = (symbols = []) => {
-    const win = window.open('', '_blank', POPUP_FEATURES)
+    const win = window.open('', '_blank', popupFeatures())
     setBlocked(!win)
     if (!win) return
     const id = nextId.current++
-    setSessions((prev) => [...prev, { id, title: `Charts #${id}`, win, symbols }])
+    setSessions((prev) => [...prev, { id, title: 'Charts', win, symbols }])
     setActiveId(id)
   }
 

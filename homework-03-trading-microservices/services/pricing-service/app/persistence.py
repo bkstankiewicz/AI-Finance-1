@@ -35,6 +35,7 @@ TRADE_COLUMNS = (
     Trades.underlying_symbol,
     Trades.option_type,
     Trades.strike,
+    Trades.market_data_source,
 )
 
 ACTIVE = (Trades.status == "ACTIVE",)
@@ -211,6 +212,7 @@ class Persistence:
             "underlying_symbol": row.underlying_symbol,
             "option_type": row.option_type,
             "strike": optional_float(row.strike),
+            "market_data_source": row.market_data_source,
         }
 
     def _query_trades(self, conditions):
@@ -292,4 +294,5 @@ class Persistence:
             "alpha": float(record.alpha) if record.alpha is not None else None,
             "beta": float(record.beta) if record.beta is not None else None,
             "valuation_status": (record.valuation_payload or {}).get("valuation_status"),
+            "market_data_source": (record.valuation_payload or {}).get("market_data_source"),
         }

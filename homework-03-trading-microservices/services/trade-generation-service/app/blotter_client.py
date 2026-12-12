@@ -3,17 +3,18 @@ import random
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 import structlog
-from config import GET_ACTIVE_TRADES_URL
+from config import GET_ACTIVE_TRADES_URL, MARKET_DATA_SOURCE
 
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _active_trades_url(limit):
-    if limit is None:
-        return GET_ACTIVE_TRADES_URL
+    """Only trades priced from MARKET_DATA_SOURCE: the generator has no ticks to close the others"""
     parts = urlsplit(GET_ACTIVE_TRADES_URL)
     query = dict(parse_qsl(parts.query))
-    query["limit"] = str(limit)
+    query["market_data_source"] = MARKET_DATA_SOURCE
+    if limit is not None:
+        query["limit"] = str(limit)
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 

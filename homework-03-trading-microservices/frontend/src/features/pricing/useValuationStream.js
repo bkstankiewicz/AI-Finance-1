@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import useSseStream from '../../hooks/useSseStream.js'
-import { openValuationStream, VALUATION_STALE_AFTER_MS } from '../../api/pricing.js'
+import { openValuationStream, VALUATION_STREAM_STALE_AFTER_MS } from '../../api/pricing.js'
 
 // trade_id -> latest valuation + how it moves since the page was opened (updates, value changes, last PnL change)
 export default function useValuationStream() {
   const [byTrade, setByTrade] = useState({})
 
   const { status, lastEventAt } = useSseStream(openValuationStream, {
-    staleAfterMs: VALUATION_STALE_AFTER_MS,
+    staleAfterMs: VALUATION_STREAM_STALE_AFTER_MS,
     onEvents: (valuations) =>
       setByTrade((prev) => {
         const next = { ...prev }

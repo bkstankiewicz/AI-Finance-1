@@ -6,6 +6,9 @@ data/
 logs/
 training.py
 
+# Local secrets (API keys)
+.env
+
 # Local AI context helpers (not pushed)
 Input_AI.md
 .github/copilot-instructions.md

@@ -34,6 +34,7 @@ class MarketDataApi(Bottle):
         self.route('/snapshot', method='GET', callback=self.snapshot)
         self.route('/history', method='GET', callback=self.history)
         self.route('/stream', method='GET', callback=self.stream)
+        self.route('/market-data/stream', method='GET', callback=self.stream)
         self.route('/curves', method='GET', callback=self.curves)
         self.route('/curves/refresh', method='POST', callback=self.refresh_curves)
 

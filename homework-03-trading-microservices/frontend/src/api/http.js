@@ -18,14 +18,14 @@ const kindOf = (status) => {
 // A hung backend must not hold one of the browser's ~6 connections per host forever
 const REQUEST_TIMEOUT_MS = 15_000
 
-async function request(method, url, body) {
+async function request(method, url, body, timeoutMs = REQUEST_TIMEOUT_MS) {
   let res
   try {
     res = await fetch(url, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
     const message = err.name === 'TimeoutError' ? 'Service not responding (timeout)' : 'Service unreachable'
@@ -40,6 +40,6 @@ async function request(method, url, body) {
 }
 
 export const getJson = (url) => request('GET', url)
-export const postJson = (url, body) => request('POST', url, body)
+export const postJson = (url, body, { timeoutMs } = {}) => request('POST', url, body, timeoutMs)
 export const putJson = (url, body) => request('PUT', url, body)
 export const deleteJson = (url) => request('DELETE', url)

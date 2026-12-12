@@ -44,6 +44,7 @@ class Trades(Base):
     close_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_settled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     source: Mapped[str] = mapped_column(Text, nullable=False, default="GENERATED")
+    market_data_source: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     client_request_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True, unique=True)
     underlying_symbol: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     option_type: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

@@ -40,13 +40,19 @@ services:
   market-data-service:
     build:
       context: .
-      dockerfile: services/market-data-service/Dockerfile
+
+      dockerfile: services/market-data-service-v2/Dockerfile
     restart: unless-stopped
     ports:
       - "8001:8001"
     volumes: *service-logs
     environment:
       - DATABASE_URL=postgresql+psycopg://trading:trading@db:5432/trading
+      - ACTIVE_TRADES_URL=http://blotter-service:8006/trades?status=ACTIVE&limit=1000
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-}
+      - FINNHUB_API_KEY=${FINNHUB_API_KEY:-}
+      - TWELVE_DATA_API_KEY=${TWELVE_DATA_API_KEY:-}
+      - FRED_API_KEY=${FRED_API_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
       <<: *healthcheck-timing
@@ -63,7 +69,7 @@ services:
       - "8002:8002"
     volumes: *service-logs
     environment:
-      - STREAM_URL=http://market-data-service:8001/stream
+      - STREAM_URL=http://market-data-service:8001/market-data/stream
       - DATABASE_URL=postgresql+psycopg://trading:trading@db:5432/trading
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
@@ -137,7 +143,7 @@ services:
       - "8007:8007"
     volumes: *service-logs
     environment:
-      - STREAM_URL=http://market-data-service:8001/stream
+      - STREAM_URL=http://market-data-service:8001/market-data/stream
       - GET_BOOKS_URL=http://books-service:8004/books
       - GET_ACTIVE_TRADES_URL=http://blotter-service:8006/trades?status=ACTIVE&limit=20
       - TRADE_ACTION_URL=http://trade-action-service:8008/trade-actions

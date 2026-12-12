@@ -18,7 +18,7 @@ from pnl_quotes import PnLServices, PNL_SERVICES
 from book_metrics import BookMetrics
 from config import (
     HOST, PORT, VALUATION_INTERVAL, SERVICE_NAME,
-    BENCHMARK_SYMBOL, ALPHA_BETA_WINDOW,
+    BENCHMARK_SYMBOL, BENCHMARK_SOURCE, ALPHA_BETA_WINDOW,
 )
 
 log = structlog.get_logger()
@@ -99,7 +99,7 @@ if __name__ == '__main__':
     market_data_client = MarketDataClient()
     valuation_engine = ValuationEngine(persistence, market_data_client)
     pnl_services = PnLServices(valuation_engine)
-    book_metrics = BookMetrics(valuation_engine, BENCHMARK_SYMBOL, ALPHA_BETA_WINDOW)
+    book_metrics = BookMetrics(valuation_engine, BENCHMARK_SYMBOL, ALPHA_BETA_WINDOW, BENCHMARK_SOURCE)
     app = PricingServiceApi(publisher, valuation_engine, book_metrics)
 
     market_data_client.start()

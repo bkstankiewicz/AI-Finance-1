@@ -13,6 +13,8 @@ from typing import NamedTuple
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
+from config import DEFAULT_MARKET_DATA_SOURCE
+
 
 class Quote(NamedTuple):
     """Pricing model result: fair value of the position and the price its unrealized PnL is measured against"""
@@ -34,10 +36,16 @@ class PnLService(ABC):
         pass
 
     def market_data_key(self, trade):
-        return trade["symbol"]
+        return self.trade_source(trade), trade["symbol"]
 
     def get_market_data(self, key):
-        return self.valuation_engine.get_current_tick(key)
+        source, symbol = key
+        return self.valuation_engine.get_current_tick(symbol, source)
+
+    @staticmethod
+    def trade_source(trade):
+        """Ticks must come from the source the trade was opened on"""
+        return trade.get("market_data_source") or DEFAULT_MARKET_DATA_SOURCE
 
     def unrealized_pnl(self, trade, quote):
         return self.calculate_pnl(trade, quote.reference_price)
@@ -149,6 +157,7 @@ class PnLService(ABC):
             "realized_pnl": realized_pnl,
             "total_pnl": unrealized_pnl + realized_pnl,
             "currency": trade["trade_currency"],
+            "market_data_source": self.trade_source(trade),
             "valuation_status": "LIVE",
             "created_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         }
@@ -187,13 +196,68 @@ class FixedIncomePnLService(PnLService):
 
 
 class ForexPnLService(PnLService):
+    """FX forward valuation using official 1D short rates instead of tick rate fields.
+    For a currency pair 'BASE/QUOTE' (e.g. 'EUR/USD'), BASE is the foreign currency and QUOTE is the domestic currency.
+    """
     asset_class = "FX"
     time_years = 0.5
+    rate_tenor = "1D"
+    SHORT_RATES = {
+        "EUR": "EUR_ESTR",
+        "USD": "USD_SOFR",
+        "PLN": "PLN_REFERENCE_RATE",
+    }
 
-    def quote(self, tick, trade):
-        spot = tick.get("spot")
-        forward = self.calculate_fx_forward(spot, tick.get("domestic_rate"), tick.get("foreign_rate"), self.time_years)
+    def get_market_data(self, key):
+        source, symbol = key
+        tick = self.valuation_engine.get_current_tick(symbol, source)
+        if not tick:
+            return None
+        pair = self.parse_currency_pair(symbol)
+        if pair is None:
+            self.log.warning("invalid_fx_symbol", symbol=symbol)
+            return None
+        foreign_currency, domestic_currency = pair
+        domestic_rate = self.short_rate(domestic_currency)
+        foreign_rate = self.short_rate(foreign_currency)
+        if domestic_rate is None or foreign_rate is None:
+            return None
+        return {
+            "tick": tick,
+            "domestic_rate": domestic_rate,
+            "foreign_rate": foreign_rate,
+        }
+
+    def quote(self, market_data, trade):
+        spot = market_data["tick"].get("spot")
+        forward = self.calculate_fx_forward(
+            spot, market_data["domestic_rate"], market_data["foreign_rate"], self.time_years
+        )
         return Quote(forward * trade["quantity"], spot)
+
+    def short_rate(self, currency):
+        """Read official 1D short rate for a currency from CURVE_POINT cache"""
+        curve_name = self.SHORT_RATES.get(currency)
+        if not curve_name:
+            return None
+        points = self.valuation_engine.get_curve_points(curve_name)
+        if not points:
+            return None
+        point = points.get(self.rate_tenor)
+        return point.get("rate") if point else None
+
+    @staticmethod
+    def parse_currency_pair(symbol):
+        """'BASE/QUOTE' -> (foreign_currency, domestic_currency), or None if not a slash-separated pair"""
+        if not isinstance(symbol, str):
+            return None
+        parts = symbol.split("/")
+        if len(parts) != 2:
+            return None
+        foreign, domestic = parts[0].strip().upper(), parts[1].strip().upper()
+        if not foreign or not domestic:
+            return None
+        return foreign, domestic
 
     @staticmethod
     def calculate_fx_forward(spot, domestic_rate, foreign_rate, time_years):
@@ -231,18 +295,18 @@ class OptionsPnLService(PnLService):
     seconds_per_year = 365.0 * 24 * 3600
 
     def market_data_key(self, trade):
-        return trade["symbol"], trade["underlying_symbol"]
+        return self.trade_source(trade), trade["symbol"], trade["underlying_symbol"]
 
     def get_market_data(self, key):
-        symbol, underlying_symbol = key
-        option_tick = self.valuation_engine.get_current_tick(symbol)
+        source, symbol, underlying_symbol = key
+        option_tick = self.valuation_engine.get_current_tick(symbol, source)
         if not option_tick:
             return None
         if option_tick.get("underlying_symbol") != underlying_symbol:
             self.log.warning("option_underlying_mismatch", symbol=symbol, trade_underlying=underlying_symbol,
                              tick_underlying=option_tick.get("underlying_symbol"))
             return None
-        underlying = self.valuation_engine.get_current_tick(underlying_symbol)
+        underlying = self.valuation_engine.get_current_tick(underlying_symbol, source)
         curve = self.valuation_engine.get_curve(self.curve_name)
         if not (underlying and curve):
             return None

@@ -5,7 +5,9 @@ SERVICE_NAME = "pricing-service"
 HOST = os.environ.get('PRICING_HOST', '0.0.0.0')
 PORT = int(os.environ.get('PRICING_PORT', 8002))
 
-STREAM_URL = os.environ.get('STREAM_URL', 'http://localhost:8001/stream')
+STREAM_URL = os.environ.get('STREAM_URL', 'http://localhost:8001/market-data/stream')
+# Source of ticks without 'source' and of trades without market_data_source (simulated v1 data)
+DEFAULT_MARKET_DATA_SOURCE = os.environ.get('DEFAULT_MARKET_DATA_SOURCE', 'GENERATED')
 
 RECONNECTING_INTERVAL = int(os.environ.get('RECONNECTING_INTERVAL', 1))
 VALUATION_INTERVAL = float(os.environ.get('VALUATION_INTERVAL', 5.0))
@@ -22,4 +24,5 @@ MAX_CACHED_TRADES = int(os.environ.get('MAX_CACHED_TRADES', 10000))
 
 # Benchmark tick symbol from market-data-service (MARKET_DATA_INDEX asset class)
 BENCHMARK_SYMBOL = os.environ.get('BENCHMARK_SYMBOL', 'S&P500')
+BENCHMARK_SOURCE = os.environ.get('BENCHMARK_SOURCE', DEFAULT_MARKET_DATA_SOURCE)
 ALPHA_BETA_WINDOW = int(os.environ.get('ALPHA_BETA_WINDOW', 100))

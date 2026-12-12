@@ -3,7 +3,7 @@ import urllib.request
 import threading
 import time
 import structlog
-from config import STREAM_URL, RECONNECTING_INTERVAL, SERVICE_NAME
+from config import STREAM_URL, RECONNECTING_INTERVAL, SERVICE_NAME, MARKET_DATA_SOURCE
 from shared.trading_shared.audit import log_audit_error, AuditEventType
 
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -63,7 +63,7 @@ class MarketDataClient:
                     self.curves[data["curve_name"]] = data
                 continue
             symbol = data.get("symbol")
-            if not symbol:
+            if not symbol or data.setdefault("source", MARKET_DATA_SOURCE) != MARKET_DATA_SOURCE:
                 continue
             with self.lock:
                 self.cache[symbol] = data

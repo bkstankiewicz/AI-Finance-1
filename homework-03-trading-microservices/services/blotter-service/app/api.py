@@ -35,8 +35,10 @@ class BlotterServiceApi(Bottle):
         status = request.query.get('status') # type: ignore[attr-defined]
         symbol = request.query.get('symbol') # type: ignore[attr-defined]
         trade_ids = request.query.getall('trade_id') # type: ignore[attr-defined]
+        market_data_source = request.query.get('market_data_source') # type: ignore[attr-defined]
 
-        return {"trades": self.blotter_repository.get_trades(limit, book_id, asset_class, status, symbol, trade_ids)}
+        return {"trades": self.blotter_repository.get_trades(limit, book_id, asset_class, status, symbol, trade_ids,
+                                                             market_data_source)}
 
     def get_trades_by_id(self, trade_id):
         """Get trade details by trade_id"""

@@ -9,14 +9,13 @@ import useServiceStatus, { MONITORING_SERVICE_ID } from '../../hooks/useServiceS
 import usePolling from '../../hooks/usePolling.js'
 import { useMarketData, useMarketStream } from '../../context/MarketDataContext.jsx'
 import { getBooksSummary, getRecentErrors } from '../../api/blotter.js'
-import { getLatestValuation, VALUATION_STALE_AFTER_MS } from '../../api/pricing.js'
+import { getLatestValuation } from '../../api/pricing.js'
+import useValuationStaleness from '../../hooks/useValuationStaleness.js'
 import { formatAge, formatNumber, formatTime, secondsSince } from '../../utils/format.js'
 import './OverviewPage.scss'
 
 const POLL_INTERVAL_MS = 5000
 const ERROR_WINDOW_MINUTES = 5
-const MARKET_STALE_AFTER_SECONDS = 30 // ~3x TICK_INTERVAL of market-data-service
-const VALUATION_STALE_AFTER_SECONDS = VALUATION_STALE_AFTER_MS / 1000
 
 const fetchRecentErrors = () => getRecentErrors(ERROR_WINDOW_MINUTES, 10)
 
@@ -51,11 +50,13 @@ function TimestampCard({ label, timestamp, stale, emptyHint }) {
 function LastTickCard() {
   const { latest } = useMarketData()
   const { status } = useMarketStream()
+  // received_at: provider timestamps of real feeds can be a day old (EOD quotes, closed market)
   const lastTick = Object.values(latest)
-    .map((tick) => tick.timestamp)
+    .map((tick) => tick.received_at ?? tick.timestamp)
     .sort()
     .at(-1)
-  const stale = status !== 'CONNECTED' || (lastTick && secondsSince(lastTick) > MARKET_STALE_AFTER_SECONDS)
+  // Real feeds tick every few seconds to ~2 h (polling rounds), so only a dead stream (no heartbeat) counts as stale
+  const stale = status !== 'CONNECTED'
   return <TimestampCard label="Last market tick" timestamp={lastTick} stale={stale} emptyHint="no ticks yet" />
 }
 
@@ -83,6 +84,7 @@ export default function OverviewPage() {
   const books = usePolling(getBooksSummary, POLL_INTERVAL_MS)
   const errors = usePolling(fetchRecentErrors, POLL_INTERVAL_MS)
   const valuation = usePolling(getLatestValuation, POLL_INTERVAL_MS)
+  const staleAfterMs = useValuationStaleness()
 
   const activeTrades = sum(books.data, 'active_trades')
   const unrealized = sum(books.data, 'unrealized_pnl')
@@ -91,7 +93,8 @@ export default function OverviewPage() {
   const valuationTime = valuation.data?.valuation_time
   // Pricing only revalues active trades, so an old valuation is fine when there are none
   const valuationStale =
-    activeTrades > 0 && (!valuationTime || secondsSince(valuationTime) > VALUATION_STALE_AFTER_SECONDS)
+    activeTrades > 0 &&
+    (!valuationTime || secondsSince(valuationTime) * 1000 > staleAfterMs(valuation.data?.market_data_source))
   const sortedBooks = books.data ? [...books.data].sort((a, b) => b.total_pnl - a.total_pnl) : []
 
   const health = assessHealth({

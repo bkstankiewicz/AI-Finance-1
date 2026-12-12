@@ -57,10 +57,11 @@ class BookMetrics:
     so trades opened or closed in between are not counted as performance.
     """
 
-    def __init__(self, valuation_engine, benchmark_symbol, window):
+    def __init__(self, valuation_engine, benchmark_symbol, window, benchmark_source):
         self.log = structlog.get_logger()
         self.valuation_engine = valuation_engine
         self.benchmark_symbol = benchmark_symbol
+        self.benchmark_source = benchmark_source
         self.window = window
         self._lock = threading.Lock()
         self._books = {}
@@ -69,9 +70,9 @@ class BookMetrics:
 
     def update(self, valuations):
         """Called once per valuation cycle with all active-trade valuations of that cycle"""
-        benchmark = self.valuation_engine.get_current_tick(self.benchmark_symbol)
+        benchmark = self.valuation_engine.get_current_tick(self.benchmark_symbol, self.benchmark_source)
         if not benchmark or not benchmark.get("spot"):
-            self.log.warning("missing_benchmark", symbol=self.benchmark_symbol)
+            self.log.warning("missing_benchmark", symbol=self.benchmark_symbol, source=self.benchmark_source)
             return
         previous_benchmark = self._previous_benchmark
         if previous_benchmark and benchmark["event_id"] == previous_benchmark["event_id"]:

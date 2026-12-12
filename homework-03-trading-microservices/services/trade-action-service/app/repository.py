@@ -38,6 +38,7 @@ class TradeActionRepository:
                  close_price=trade_data.get("close_price"),
                  close_reason=trade_data.get("close_reason"),
                  source=trade_data.get("source", "GENERATED"),
+                 market_data_source=trade_data.get("market_data_source"),
                  client_request_id=trade_data.get("client_request_id"),
                  underlying_symbol=trade_data.get("underlying_symbol"),
                  option_type=trade_data.get("option_type"),
